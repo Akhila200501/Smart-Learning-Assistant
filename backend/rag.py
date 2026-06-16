@@ -1,4 +1,5 @@
 import json
+import os
 import re
 from pathlib import Path
 
@@ -9,7 +10,8 @@ from sentence_transformers import SentenceTransformer
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-INDEX_DIR = BASE_DIR / "faiss_indexes"
+DATA_DIR = Path(os.environ.get("DATA_DIR", str(BASE_DIR)))
+INDEX_DIR = DATA_DIR / "faiss_indexes"
 
 _embedding_model: SentenceTransformer | None = None
 

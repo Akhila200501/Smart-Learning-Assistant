@@ -1,9 +1,12 @@
+import os
 import shutil
 from pathlib import Path
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, EmailStr, Field
 from pypdf import PdfReader
 
@@ -32,8 +35,9 @@ from rag import build_and_store_index, get_document_text, retrieve_context
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-UPLOADS_DIR = BASE_DIR / "uploads"
-INDEX_DIR = BASE_DIR / "faiss_indexes"
+DATA_DIR = Path(os.environ.get("DATA_DIR", str(BASE_DIR)))
+UPLOADS_DIR = DATA_DIR / "uploads"
+INDEX_DIR = DATA_DIR / "faiss_indexes"
 
 
 class LoginRequest(BaseModel):
@@ -361,3 +365,30 @@ async def code_debug_upload_assistant(
         }
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+# Serve static files built by the frontend
+FRONTEND_DIST_DIR = BASE_DIR / "frontend" / "dist"
+
+if FRONTEND_DIST_DIR.exists():
+    app.mount("/assets", StaticFiles(directory=str(FRONTEND_DIST_DIR / "assets")), name="assets")
+
+    @app.get("/{catchall:path}")
+    async def serve_spa(catchall: str):
+        # Prevent catching API paths
+        api_paths = {
+            "register", "login", "upload", "files", "dashboard",
+            "summarize", "ask", "quiz", "resume", "interview",
+            "career", "code-debug"
+        }
+        first_segment = catchall.split("/")[0]
+        if first_segment in api_paths:
+            raise HTTPException(status_code=404, detail="Not found")
+
+        # Serve static files from root of dist (e.g. favicon.ico, logo, etc.) if they exist
+        file_path = FRONTEND_DIST_DIR / catchall
+        if file_path.is_file():
+            return FileResponse(str(file_path))
+
+        # Default to React index.html for SPA routing
+        return FileResponse(str(FRONTEND_DIST_DIR / "index.html"))

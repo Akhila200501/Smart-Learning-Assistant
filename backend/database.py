@@ -1,3 +1,4 @@
+import os
 import sqlite3
 from datetime import datetime
 from pathlib import Path
@@ -7,7 +8,8 @@ from auth import hash_password
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-DB_PATH = BASE_DIR / "smart_learning_assistant.db"
+DATA_DIR = Path(os.environ.get("DATA_DIR", str(BASE_DIR)))
+DB_PATH = DATA_DIR / "smart_learning_assistant.db"
 
 
 def get_connection() -> sqlite3.Connection:
